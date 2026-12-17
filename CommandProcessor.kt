@@ -1,0 +1,97 @@
+package com.jarvis.advanced
+
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.provider.Settings
+import java.text.Normalizer
+import java.util.Locale
+
+object CommandProcessor {
+    private fun clean(value: String): String =
+        Normalizer.normalize(value.lowercase(Locale("hr", "HR")), Normalizer.Form.NFD)
+            .replace("\\p{Mn}+".toRegex(), "").replace("đ", "d").trim()
+
+    fun handle(context: Context, raw: String): String? {
+        val text = clean(raw)
+        if (!text.contains("jarvis")) return null
+        val command = text.substringAfter("jarvis").trim().trim(',', '.', '!', '?')
+        if (command.isBlank()) return "Slušam."
+
+        when {
+            command.contains("natrag") || command == "nazad" ->
+                return if (PhoneControlService.performBack()) "Vraćam se natrag."
+                else "Uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
+            command.contains("pocetni zaslon") || command.contains("pocetna") || command == "home" ->
+                return if (PhoneControlService.performHome()) "Otvaram početni zaslon."
+                else "Uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
+            command.contains("skrolaj dolje") || command.contains("pomakni dolje") ->
+                return if (PhoneControlService.scrollDown()) "Pomicanje dolje."
+                else "Uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
+            command.contains("skrolaj gore") || command.contains("pomakni gore") ->
+                return if (PhoneControlService.scrollUp()) "Pomicanje gore."
+                else "Uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
+            command.contains("pojacaj") || command.contains("glasnije") -> {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                audio.adjustVolume(AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                return "Pojačavam glasnoću."
+            }
+            command.contains("smanji glasnocu") || command.contains("tise") -> {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                audio.adjustVolume(AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                return "Smanjujem glasnoću."
+            }
+            command.contains("wifi") -> {
+                context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return "Otvaram Wi-Fi postavke."
+            }
+            command.contains("bluetooth") -> {
+                context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return "Otvaram Bluetooth postavke."
+            }
+            command.contains("otvori") || command.startsWith("pokreni") -> {
+                val target = command.removePrefix("otvori").removePrefix("pokreni").trim()
+                return openApp(context, target)
+            }
+            command.contains("naruci") ->
+                return "Otvaram aplikaciju za dostavu. Provjeri košaricu, adresu, cijenu i način plaćanja te sam potvrdi narudžbu."
+            command.contains("pomoc") || command.contains("sto mozes") ->
+                return "Mogu otvoriti podržane aplikacije, upravljati osnovnom navigacijom, glasnoćom i postavkama."
+            else -> return "Još ne razumijem tu naredbu. Reci, na primjer, Jarvis otvori Wolt."
+        }
+    }
+
+    private fun openApp(context: Context, requested: String): String {
+        val apps = listOf(
+            Triple(listOf("wolt"), "com.wolt.android", "Wolt"),
+            Triple(listOf("glovo"), "com.glovo", "Glovo"),
+            Triple(listOf("revolut"), "com.revolut.revolut", "Revolut"),
+            Triple(listOf("google maps", "maps", "karte"), "com.google.android.apps.maps", "Google Maps"),
+            Triple(listOf("whatsapp"), "com.whatsapp", "WhatsApp"),
+            Triple(listOf("youtube", "jutjub"), "com.google.android.youtube", "YouTube"),
+            Triple(listOf("bolt food", "bolt"), "com.bolt.android", "Bolt"),
+            Triple(listOf("spotify"), "com.spotify.music", "Spotify")
+        )
+        val match = apps.firstOrNull { entry -> entry.first.any { requested.contains(it) } }
+            ?: return "Nisam prepoznao aplikaciju. Pokušaj Wolt, Glovo, Revolut, Maps, WhatsApp, YouTube, Bolt ili Spotify."
+        val launch = context.packageManager.getLaunchIntentForPackage(match.second)
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launch)
+            return "Otvaram ${match.third}."
+        }
+        val url = when (match.third) {
+            "Wolt" -> "https://wolt.com/"
+            "Glovo" -> "https://glovoapp.com/"
+            "Revolut" -> "https://www.revolut.com/"
+            "Google Maps" -> "https://maps.google.com/"
+            "WhatsApp" -> "https://www.whatsapp.com/"
+            "YouTube" -> "https://m.youtube.com/"
+            "Bolt" -> "https://bolt.eu/"
+            else -> "https://open.spotify.com/"
+        }
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "${match.third} nije pronađen kao instalirana aplikacija. Otvaram web stranicu."
+    }
+}

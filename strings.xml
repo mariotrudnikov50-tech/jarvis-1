@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">JARVIS Advanced</string>
+    <string name="accessibility_description">Omogućuje JARVIS-u izvršavanje navigacijskih naredbi koje korisnik izgovori.</string>
+</resources>
