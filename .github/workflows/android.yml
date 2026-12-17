@@ -2,7 +2,7 @@ YAML
 
 name: Build JARVIS APK
 
-on:
+'on':
   workflow_dispatch:
   push:
     branches:
