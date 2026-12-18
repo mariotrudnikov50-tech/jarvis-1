@@ -31,6 +31,26 @@ object CommandProcessor {
                 PreferenceMemory.clear(context)
                 return "Obrisao sam spremljene lokalne preferencije."
             }
+            command.contains("whatsapp") && (command.contains("poruka") || command.contains("napisi")) -> {
+                val message = when {
+                    command.contains("poruka") -> command.substringAfter("poruka").trim()
+                    else -> command.substringAfter("napisi").trim()
+                }
+                if (message.isBlank()) return "Reci: Jarvis, WhatsApp poruka, pa izgovori tekst."
+                return try {
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, message)
+                        setPackage("com.whatsapp")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(Intent.createChooser(share, "Odaberi WhatsApp razgovor")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    "Poruka je pripremljena u WhatsAppu. Odaberi kontakt, provjeri tekst i sam pritisni Pošalji."
+                } catch (e: Exception) {
+                    "WhatsApp nije dostupan. Provjeri je li aplikacija instalirana."
+                }
+            }
             command.contains("natrag") || command == "nazad" ->
                 return if (PhoneControlService.performBack()) "Vraćam se natrag."
                 else "Uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
