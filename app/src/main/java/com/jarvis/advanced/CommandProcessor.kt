@@ -20,6 +20,17 @@ object CommandProcessor {
         if (command.isBlank()) return "Slušam."
 
         when {
+            command.startsWith("zapamti da ") ->
+                return PreferenceMemory.remember(context, command.removePrefix("zapamti da "))
+            command.contains("sto pamtis") || command.contains("cega se sjecas") ->
+                return PreferenceMemory.recall(context).let { items ->
+                    if (items.isEmpty()) "Još nemam spremljenih preferencija."
+                    else "Zapamtio sam: " + items.joinToString("; ")
+                }
+            command.contains("obrisi moje preference") || command.contains("zaboravi moje preference") -> {
+                PreferenceMemory.clear(context)
+                return "Obrisao sam spremljene lokalne preferencije."
+            }
             command.contains("natrag") || command == "nazad" ->
                 return if (PhoneControlService.performBack()) "Vraćam se natrag."
                 else "Uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
