@@ -3,7 +3,7 @@ name: JARVIS APK Builder
 on:
   workflow_dispatch:
   push:
-    branches: [main, jarvis-advanced-2.0]
+    branches: [main, jarvis-advanced-2.0, jarvis-agent-v1]
 
 jobs:
   build:

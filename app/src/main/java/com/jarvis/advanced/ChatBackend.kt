@@ -8,13 +8,18 @@ import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.Executors
 
+data class JarvisAction(val name: String, val args: JSONObject)
+data class JarvisResponse(val reply: String, val action: JarvisAction? = null)
+
 /**
- * Calls the private JARVIS gateway. Never store provider API keys in the APK.
- * Gateway contract: POST {"session_id":"...","message":"..."} -> {"reply":"..."}.
+ * Calls the private JARVIS gateway. Provider API keys must never be stored in the APK.
+ * POST { "session_id": "...", "message": "..." }
+ * Response { "reply": "...", "action": { "name": "...", "args": {} } }
  */
 object ChatBackend {
     private const val PREFS = "jarvis_ai_settings"
     private const val ENDPOINT = "chat_endpoint"
+    private const val DEFAULT_ENDPOINT = "https://jarvis-ai-ma0s.onrender.com/chat"
     private const val SESSION = "chat_session_id"
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -25,7 +30,7 @@ object ChatBackend {
 
     fun getEndpoint(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(ENDPOINT, "").orEmpty()
+            .getString(ENDPOINT, DEFAULT_ENDPOINT).orEmpty()
 
     private fun sessionId(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -36,15 +41,15 @@ object ChatBackend {
         return created
     }
 
-    fun send(context: Context, message: String, callback: (String) -> Unit) {
+    fun send(context: Context, message: String, callback: (JarvisResponse) -> Unit) {
         val endpoint = getEndpoint(context)
         if (endpoint.isBlank()) {
-            callback("AI razgovor još nije povezan. Potrebna je adresa privatnog AI poslužitelja.")
+            callback(JarvisResponse("AI razgovor još nije povezan. Potrebna je adresa privatnog AI poslužitelja."))
             return
         }
         executor.execute {
             var connection: HttpURLConnection? = null
-            val answer = try {
+            val result = try {
                 connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15000
@@ -61,17 +66,26 @@ object ChatBackend {
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                 val body = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
                 if (code !in 200..299) {
-                    "AI poslužitelj je vratio grešku. Provjeri konfiguraciju."
+                    JarvisResponse("AI poslužitelj je vratio grešku (HTTP $code). Provjeri poslužitelj i API ključ.")
                 } else {
-                    JSONObject(body).optString("reply").takeIf { it.isNotBlank() }
-                        ?: "AI poslužitelj nije vratio tekstualni odgovor."
+                    val json = JSONObject(body)
+                    val actionJson = json.optJSONObject("action")
+                    val action = actionJson?.let {
+                        val name = it.optString("name")
+                        val args = it.optJSONObject("args") ?: JSONObject()
+                        if (name.isNotBlank()) JarvisAction(name, args) else null
+                    }
+                    JarvisResponse(
+                        json.optString("reply").ifBlank { "Nisam dobio odgovor od AI-ja." },
+                        action
+                    )
                 }
             } catch (e: Exception) {
-                "Ne mogu se spojiti na AI poslužitelj. Provjeri internetsku vezu i adresu."
+                JarvisResponse("Ne mogu se spojiti na AI poslužitelj. Provjeri internetsku vezu i adresu.")
             } finally {
                 connection?.disconnect()
             }
-            callback(answer)
+            callback(result)
         }
     }
 }
