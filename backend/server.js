@@ -9,7 +9,7 @@ if (!apiKey) {
   process.exit(1);
 }
 
-const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const sessions = new Map();
 const MAX_HISTORY_MESSAGES = 20;
 
