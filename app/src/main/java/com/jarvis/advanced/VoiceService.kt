@@ -92,8 +92,13 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                 if (localReply != null) {
                     speak(localReply)
                 } else {
-                    ChatBackend.send(this@VoiceService, spoken) { reply ->
-                        handler.post { speak(reply) }
+                    ChatBackend.send(this@VoiceService, spoken) { response ->
+                        handler.post {
+                            val actionReply = response.action?.let { action ->
+                                CommandProcessor.executeAgentAction(this@VoiceService, action)
+                            }
+                            speak(actionReply ?: response.reply)
+                        }
                     }
                 }
             }
