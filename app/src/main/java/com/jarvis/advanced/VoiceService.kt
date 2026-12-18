@@ -88,7 +88,14 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
                 ?.firstOrNull().orEmpty()
             if (spoken.isNotBlank()) {
                 Log.i("JARVIS", "Heard: $spoken")
-                CommandProcessor.handle(this@VoiceService, spoken)?.let { speak(it) }
+                val localReply = CommandProcessor.handle(this@VoiceService, spoken)
+                if (localReply != null) {
+                    speak(localReply)
+                } else {
+                    ChatBackend.send(this@VoiceService, spoken) { reply ->
+                        handler.post { speak(reply) }
+                    }
+                }
             }
             handler.removeCallbacks(restart)
             handler.postDelayed(restart, 700)
@@ -117,7 +124,7 @@ class VoiceService : Service(), TextToSpeech.OnInitListener {
         val builder = if (Build.VERSION.SDK_INT >= 26)
             Notification.Builder(this, "jarvis_voice") else Notification.Builder(this)
         return builder.setContentTitle("JARVIS je aktivan")
-            .setContentText("Glasovno upravljanje je uključeno. Reci: Jarvis...")
+            .setContentText("Glasovno upravljanje je uključeno.")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(open)
             .setOngoing(true)
