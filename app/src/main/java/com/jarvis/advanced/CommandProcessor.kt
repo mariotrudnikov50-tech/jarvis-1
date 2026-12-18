@@ -93,6 +93,49 @@ object CommandProcessor {
         }
     }
 
+    /** Executes only the small, explicit allowlist exposed to Gemini function calling. */
+    fun executeAgentAction(context: Context, action: JarvisAction): String {
+        val args = action.args
+        return when (action.name) {
+            "open_app" -> {
+                val requested = args.optString("app").trim()
+                if (requested.isBlank()) "AI nije naveo aplikaciju." else openApp(context, clean(requested))
+            }
+            "go_home" -> if (PhoneControlService.performHome()) "Otvaram početni zaslon."
+                else "Za ovu radnju uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
+            "go_back" -> if (PhoneControlService.performBack()) "Vraćam se natrag."
+                else "Za ovu radnju uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
+            "scroll_screen" -> when (args.optString("direction")) {
+                "up" -> if (PhoneControlService.scrollUp()) "Pomicanje prema gore."
+                    else "Uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
+                "down" -> if (PhoneControlService.scrollDown()) "Pomicanje prema dolje."
+                    else "Uključi JARVIS upravljanje ekranom u postavkama pristupačnosti."
+                else -> "Nepoznat smjer pomicanja."
+            }
+            "adjust_volume" -> {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                when (args.optString("direction")) {
+                    "up" -> audio.adjustVolume(AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                    "down" -> audio.adjustVolume(AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                    else -> return "Nepoznat smjer glasnoće."
+                }
+                if (args.optString("direction") == "up") "Pojačavam glasnoću." else "Smanjujem glasnoću."
+            }
+            "open_settings" -> when (args.optString("panel")) {
+                "wifi" -> {
+                    context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    "Otvaram Wi-Fi postavke."
+                }
+                "bluetooth" -> {
+                    context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    "Otvaram Bluetooth postavke."
+                }
+                else -> "Nepoznata postavka."
+            }
+            else -> "Ta AI radnja nije dopuštena."
+        }
+    }
+
     private fun openApp(context: Context, requested: String): String {
         val apps = listOf(
             Triple(listOf("wolt"), "com.wolt.android", "Wolt"),
