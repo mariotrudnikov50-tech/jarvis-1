@@ -3,7 +3,7 @@ name: JARVIS APK Builder
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, jarvis-advanced-2.0]
 
 jobs:
   build:
@@ -11,21 +11,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Install Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Build APK
         run: gradle assembleDebug
-
       - name: Save APK
         uses: actions/upload-artifact@v4
         with:
