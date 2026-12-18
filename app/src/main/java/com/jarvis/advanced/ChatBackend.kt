@@ -19,6 +19,7 @@ data class JarvisResponse(val reply: String, val action: JarvisAction? = null)
 object ChatBackend {
     private const val PREFS = "jarvis_ai_settings"
     private const val ENDPOINT = "chat_endpoint"
+    private const val DEFAULT_ENDPOINT = "https://jarvis-ai-ma0s.onrender.com/chat"
     private const val SESSION = "chat_session_id"
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -29,7 +30,7 @@ object ChatBackend {
 
     fun getEndpoint(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(ENDPOINT, "").orEmpty()
+            .getString(ENDPOINT, DEFAULT_ENDPOINT).orEmpty()
 
     private fun sessionId(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
